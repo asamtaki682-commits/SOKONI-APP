@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=5.0" />
+  <meta name="theme-color" content="#E25536" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="format-detection" content="telephone=no" />
+  <title>Sokoni Merchant — Store, Payouts &amp; Thermal Print</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <style>
+    :root {
+      --bg: #FFF9F0; --surface: #FFFFFF; --border: #EAE0D2;
+      --ink: #1E1A16; --muted: #6C635A;
+      --green: #0F7A53; --green-dark: #0A573B; --green-soft: #E3F5EC;
+      --coral: #E25536; --coral-dark: #B83D22; --coral-soft: #FDECE7;
+      --mango: #E07A16; --mango-dark: #B55E0D; --mango-soft: #FEF2DA;
+      --ocean: #0D7FA6; --ocean-soft: #E3F4FA;
+      --font-sans: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; scroll-behavior: smooth; overscroll-behavior-y: contain; }
+    body { font-family: var(--font-sans); background: var(--bg); color: var(--ink); overflow-x: hidden; min-height: 100dvh; padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); touch-action: manipulation; -webkit-font-smoothing: antialiased; }
+    .tnum { font-variant-numeric: tabular-nums; }
+    header.sticky { padding-top: env(safe-area-inset-top); }
+    nav.fixed.bottom-0 { padding-bottom: calc(0.5rem + env(safe-area-inset-bottom)); }
+    button, a, input, select, textarea { touch-action: manipulation; }
+    .press { transition: transform 0.12s cubic-bezier(0.34,1.56,0.64,1); }
+    .press:active { transform: translateY(2px) scale(0.985); }
+    .btn-green { background: var(--green); color: #fff; border-bottom: 3px solid var(--green-dark); }
+    .btn-green:active { border-bottom-width: 1px; transform: translateY(2px); }
+    .btn-coral { background: var(--coral); color: #fff; border-bottom: 3px solid var(--coral-dark); }
+    .btn-coral:active { border-bottom-width: 1px; transform: translateY(2px); }
+    .btn-mango { background: var(--mango); color: #fff; border-bottom: 3px solid var(--mango-dark); }
+    .btn-mango:active { border-bottom-width: 1px; transform: translateY(2px); }
+    .btn-ink { background: var(--ink); color: #fff; border-bottom: 3px solid #000; }
+    .card-soft { background: var(--surface); border: 1.5px solid var(--border); border-radius: 22px; box-shadow: 0 2px 0 rgba(30,26,22,0.04); }
+    .input-clean { background: var(--surface); border: 1.5px solid var(--border); color: var(--ink); }
+    .input-clean:focus { outline: none; border-color: var(--green); box-shadow: 0 0 0 4px rgba(15,122,83,0.12); }
+    .switch-track { width: 52px; height: 28px; border-radius: 999px; transition: background-color 0.2s ease; position: relative; cursor: pointer; flex-shrink: 0; }
+    .switch-knob { width: 22px; height: 22px; border-radius: 999px; background: #fff; position: absolute; top: 3px; left: 3px; transition: transform 0.2s cubic-bezier(0.34,1.56,0.64,1); box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+    .switch-on .switch-knob { transform: translateX(24px); }
+    @keyframes pulseDot { 0%, 100% { opacity: 1; transform: scale(1); } 50% { opacity: 0.4; transform: scale(1.25); } }
+    .live-dot { animation: pulseDot 1.7s infinite; }
+    @keyframes popIn { 0% { opacity: 0; transform: scale(0.92) translateY(8px); } 100% { opacity: 1; transform: scale(1) translateY(0); } }
+    .pop-in { animation: popIn 0.24s cubic-bezier(0.34,1.56,0.64,1); }
+    .nav-pill { color: var(--muted); transition: all 0.16s ease; }
+    .nav-pill:hover { color: var(--ink); background: #F5ECE0; }
+    .nav-pill.active { color: var(--coral); background: var(--coral-soft); font-weight: 700; }
+    .mob-tab { color: var(--muted); min-height: 52px; }
+    .mob-tab .icon-wrap { width: 44px; height: 30px; border-radius: 999px; display: flex; align-items: center; justify-content: center; transition: background 0.18s ease, transform 0.18s cubic-bezier(0.34,1.56,0.64,1); }
+    .mob-tab.active { color: var(--coral); font-weight: 700; }
+    .mob-tab.active .icon-wrap { background: var(--coral-soft); transform: scale(1.05); }
+    @media (max-width: 767px) { input, select, textarea { font-size: 16px !important; } }
+    #thermal-receipt-area { display: none; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #thermal-receipt-area, #thermal-receipt-area * { visibility: visible !important; }
+      #thermal-receipt-area { display: block !important; position: fixed !important; left: 0; top: 0; width: 58mm; padding: 4mm; background: #fff !important; color: #000 !important; font-family: monospace !important; font-size: 11px !important; line-height: 1.35 !important; }
+      @page { margin: 0; size: 58mm auto; }
+    }
+  
+    /* Branded Splash / Loading Screen */
+    #sokoni-splash {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background:
+        radial-gradient(circle at 20% 18%, rgba(226,85,54,0.14), transparent 42%),
+        radial-gradient(circle at 82% 82%, rgba(224,122,22,0.12), transparent 44%),
+        #FFF9F0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      padding-top: calc(24px + env(safe-area-inset-top));
+      padding-bottom: calc(24px + env(safe-area-inset-bottom));
+      transition: opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1), transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #sokoni-splash.splash-hide {
+      opacity: 0;
+      transform: scale(1.035);
+      pointer-events: none;
+    }
+    @keyframes splashFloat {
+      0%, 100% { transform: translateY(0px) rotate(0deg); }
+      50% { transform: translateY(-9px) rotate(-1.5deg); }
+    }
+    @keyframes splashRing {
+      0% { transform: scale(0.92); opacity: 0.55; }
+      100% { transform: scale(1.55); opacity: 0; }
+    }
+    @keyframes splashBar {
+      0% { width: 8%; }
+      45% { width: 58%; }
+      82% { width: 88%; }
+      100% { width: 100%; }
+    }
+    @keyframes splashShimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(220%); }
+    }
+    .splash-logo-wrap {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .splash-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 30px;
+      border: 3px solid #E25536;
+      animation: splashRing 1.5s ease-out infinite;
+    }
+    .splash-badge {
+      position: relative;
+      width: 90px;
+      height: 90px;
+      border-radius: 28px;
+      background: #E25536;
+      border-bottom: 6px solid #B83D22;
+      box-shadow: 0 18px 38px -12px rgba(30,26,22,0.28);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      animation: splashFloat 1.8s ease-in-out infinite;
+    }
+    .splash-track {
+      width: 210px;
+      max-width: 72vw;
+      height: 10px;
+      border-radius: 999px;
+      background: #EAE0D2;
+      overflow: hidden;
+      position: relative;
+    }
+    .splash-fill {
+      height: 100%;
+      width: 10%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #E25536, #FCD34D);
+      position: relative;
+      overflow: hidden;
+      animation: splashBar 1.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+    .splash-fill::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      width: 45%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+      animation: splashShimmer 1.05s linear infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .splash-badge, .splash-ring, .splash-fill, .splash-fill::after { animation: none !important; }
+      .splash-fill { width: 100%; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Branded Splash / Loading Screen -->
+  <div id="sokoni-splash" role="status" aria-live="polite" aria-label="Loading Sokoni Merchant">
+    <div class="flex flex-col items-center text-center gap-5 my-auto">
+      <div class="splash-logo-wrap">
+        <div class="splash-ring"></div>
+        <div class="splash-badge"><svg width="42" height="42" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M3 9.5 4.8 4h14.4L21 9.5" stroke="#FFF9F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M3 9.5a3 3 0 0 0 6 0 3 3 0 0 0 6 0 3 3 0 0 0 6 0" stroke="#FFF9F0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          <path d="M5 12.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-7.5" stroke="#FFF9F0" stroke-width="2" stroke-linejoin="round"/>
+          <path d="M9.5 21v-5.5h5V21" fill="#FCD34D" fill-opacity="0.35" stroke="#FCD34D" stroke-width="1.8" stroke-linejoin="round"/>
+        </svg></div>
+      </div>
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-center gap-2">
+          <span class="text-3xl font-extrabold tracking-tight text-[#1E1A16]">Sokoni</span>
+          <span class="text-[11px] font-extrabold uppercase tracking-wider px-2.5 py-1 rounded-full" style="background:#FDECE7;color:#E25536;">Merchant</span>
+        </div>
+        <p class="text-xs sm:text-sm font-medium text-[#6C635A] max-w-[260px] mx-auto">Manage your menu, orders & thermal receipts</p>
+      </div>
+      <div class="space-y-2.5 pt-2">
+        <div class="splash-track mx-auto"><div class="splash-fill"></div></div>
+        <p id="splash-status" class="text-xs font-bold tracking-wide" style="color:#E25536;">Syncing your store menu…</p>
+      </div>
+    </div>
+    <p class="text-[11px] font-semibold text-[#8D847A] tracking-wide">#SokoniInYourFingerprints · Dar es Salaam</p>
+  </div>
+
+
+  <div id="thermal-receipt-area"></div>
+
+  <!-- Merchant Login / Register Gate -->
+  <div id="merchant-auth-gate" class="fixed inset-0 z-[80] bg-[#FFF9F0] flex items-center justify-center p-4 overflow-y-auto">
+    <div class="card-soft w-full max-w-md p-6 sm:p-7 space-y-5 pop-in">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-[#E25536] border-b-[3px] border-[#B83D22] flex items-center justify-center shrink-0">
+          <i data-lucide="store" class="w-6 h-6 text-white"></i>
+        </div>
+        <div>
+          <h2 class="text-xl font-extrabold text-[#1E1A16]">Sokoni Merchant</h2>
+          <p class="text-xs font-medium text-[#6C635A]">Manage your shop, payouts &amp; receipts</p>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-2 bg-[#F5ECE0] p-1 rounded-2xl text-xs font-bold">
+        <button type="button" id="auth-tab-login" onclick="setAuthMode('login')" class="py-2.5 rounded-xl bg-white text-[#1E1A16] shadow-sm">Login</button>
+        <button type="button" id="auth-tab-register" onclick="setAuthMode('register')" class="py-2.5 rounded-xl text-[#6C635A]">New Shop</button>
+      </div>
+
+      <div id="auth-err" class="hidden text-xs font-bold text-[#B83D22] bg-[#FDECE7] border border-[#F5CEC2] rounded-xl px-3 py-2 text-center"></div>
+
+      <form id="merch-login-form" class="space-y-3.5">
+        <div><label class="block text-xs font-bold text-[#6C635A] mb-1">Username</label><input id="ml-user" required placeholder="spice" class="w-full text-sm px-4 py-3 rounded-2xl input-clean" /></div>
+        <div><label class="block text-xs font-bold text-[#6C635A] mb-1">Password</label><input id="ml-pass" type="password" required placeholder="Enter password" class="w-full text-sm px-4 py-3 rounded-2xl input-clean" /></div>
+        <button type="submit" class="w-full btn-green font-extrabold py-3.5 rounded-2xl text-sm">Open My Shop</button>
+        <p class="text-[11px] text-[#6C635A] bg-[#FEF2DA] rounded-xl p-2.5 text-center font-medium">No shops yet — tap <strong>New Shop</strong> to create your first one.</p>
+      </form>
+
+      <form id="merch-reg-form" class="hidden space-y-3">
+        <input id="mr-biz" required placeholder="Shop name (e.g. Kariakoo Bakery)" class="w-full text-sm px-4 py-3 rounded-2xl input-clean" />
+        <div class="grid grid-cols-2 gap-2">
+          <input id="mr-cat" required value="Food" placeholder="Category" class="text-xs px-3 py-2.5 rounded-xl input-clean" />
+          <input id="mr-area" required value="Ilala" placeholder="Area" class="text-xs px-3 py-2.5 rounded-xl input-clean" />
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="mr-user" required placeholder="Username" class="text-xs px-3 py-2.5 rounded-xl input-clean" />
+          <input id="mr-pass" type="password" required placeholder="Password" class="text-xs px-3 py-2.5 rounded-xl input-clean" />
+        </div>
+        <input id="mr-lipa" placeholder="Payout Lipa Namba (optional)" class="w-full text-xs px-4 py-2.5 rounded-xl input-clean" />
+        <button type="submit" class="w-full btn-coral font-extrabold py-3.5 rounded-2xl text-sm">Register &amp; Open Shop</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#FFF9F0]/94 backdrop-blur-md border-b border-[#EAE0D2]">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 shrink-0">
+        <div class="w-10 h-10 rounded-2xl bg-[#E25536] border-b-[3px] border-[#B83D22] flex items-center justify-center">
+          <i data-lucide="store" class="w-5 h-5 text-white"></i>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="font-extrabold text-[17px] tracking-tight">Sokoni</span>
+          <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-[#FDECE7] text-[#E25536]">Merchant</span>
+        </div>
+      </div>
+
+      <nav class="hidden md:flex items-center gap-1.5" aria-label="Merchant Navigation">
+        <button data-tab="items" class="m-tab nav-pill px-3.5 py-2 rounded-xl text-[13px] font-semibold flex items-center gap-1.5"><i data-lucide="layout-list" class="w-4 h-4"></i><span>Items</span></button>
+        <button data-tab="orders" class="m-tab nav-pill px-3.5 py-2 rounded-xl text-[13px] font-semibold flex items-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i><span>Orders</span><span id="orders-badge" class="hidden text-[10px] font-extrabold bg-[#E25536] text-white px-1.5 rounded-full tnum"></span></button>
+        <button data-tab="lipa" class="m-tab nav-pill px-3.5 py-2 rounded-xl text-[13px] font-semibold flex items-center gap-1.5"><i data-lucide="landmark" class="w-4 h-4"></i><span>Payouts</span></button>
+        <button data-tab="earnings" class="m-tab nav-pill px-3.5 py-2 rounded-xl text-[13px] font-semibold flex items-center gap-1.5"><i data-lucide="wallet" class="w-4 h-4"></i><span>Earnings</span></button>
+      </nav>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <select id="store-select" class="text-xs font-bold bg-white border border-[#EAE0D2] rounded-xl px-2.5 py-2 max-w-[130px] sm:max-w-[180px]"></select>
+        <button onclick="merchantLogout()" class="press p-2 sm:px-3 sm:py-2 rounded-xl bg-white border border-[#EAE0D2] text-[#6C635A] hover:text-[#B83D22] inline-flex items-center gap-1.5 text-xs font-bold">
+          <i data-lucide="log-out" class="w-4 h-4"></i><span class="hidden sm:inline">Logout</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="merchant-body" class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 pb-28 md:pb-12 space-y-5"></main>
+
+  <!-- Large-Icon Mobile Bottom Nav -->
+  <nav class="md:hidden fixed bottom-0 left-0 right-0 z-30 bg-white/96 backdrop-blur-md border-t border-[#EAE0D2] px-2 pt-1.5 flex items-center justify-around shadow-[0_-4px_20px_rgba(30,26,22,0.05)]">
+    <button data-tab="items" class="m-mob-tab mob-tab flex flex-col items-center gap-0.5 px-3 text-[11px] font-semibold">
+      <span class="icon-wrap"><i data-lucide="layout-list" class="w-[22px] h-[22px]" stroke-width="2.2"></i></span><span>Items</span>
+    </button>
+    <button data-tab="orders" class="m-mob-tab mob-tab flex flex-col items-center gap-0.5 px-3 text-[11px] font-semibold">
+      <span class="icon-wrap relative"><i data-lucide="printer" class="w-[22px] h-[22px]" stroke-width="2.2"></i>
+        <span id="mob-orders-dot" class="hidden absolute top-0.5 right-1 w-2 h-2 rounded-full bg-[#E25536] live-dot"></span>
+      </span><span>Orders</span>
+    </button>
+    <button data-tab="lipa" class="m-mob-tab mob-tab flex flex-col items-center gap-0.5 px-3 text-[11px] font-semibold">
+      <span class="icon-wrap"><i data-lucide="landmark" class="w-[22px] h-[22px]" stroke-width="2.2"></i></span><span>Payouts</span>
+    </button>
+    <button data-tab="earnings" class="m-mob-tab mob-tab flex flex-col items-center gap-0.5 px-3 text-[11px] font-semibold">
+      <span class="icon-wrap"><i data-lucide="wallet" class="w-[22px] h-[22px]" stroke-width="2.2"></i></span><span>Earnings</span>
+    </button>
+  </nav>
+
+  <footer class="max-w-6xl w-full mx-auto px-4 sm:px-6 pb-24 md:pb-8">
+    <div class="border-t border-[#EAE0D2] pt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-[#6C635A]">
+      <span><strong class="text-[#1E1A16]">Sokoni Merchant</strong> · #SokoniInYourFingerprints</span>
+      <span>58mm / 80mm thermal print ready</span>
+    </div>
+  </footer>
+
+  <div id="toast-box" class="hidden fixed top-[calc(4.5rem+env(safe-area-inset-top))] left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+
+  <script>
+    const STORAGE_KEY = 'sokoni_merchant_pro_blank_v2';
+    const AUTH_KEY = 'sokoni_merchant_session_blank_v2';
+    let pendingItemPic = '';
+
+    function getDefaultState() { return { tab: 'items', activeStoreId: null, itemFilter: 'all', itemSearch: '', autoPrint: true, nextOrderNum: 1001, accounts: [], stores: [], orders: [] }; }
+    let state = loadState();
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const p = JSON.parse(raw);
+          if (p && p.stores && p.orders) {
+            if (!p.accounts) p.accounts = [];
+            if (typeof p.autoPrint !== 'boolean') p.autoPrint = true;
+            if (!p.nextOrderNum) p.nextOrderNum = 2050;
+            p.stores.forEach(st => { if (!st.lipaNumbers) st.lipaNumbers = []; });
+            return p;
+          }
+        }
+      } catch (e) {}
+      return getDefaultState();
+    }
+    function saveState() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {} }
+    function isAuthed() { try { return localStorage.getItem(AUTH_KEY) === 'yes'; } catch (e) { return false; } }
+    function syncAuthGate() { document.getElementById('merchant-auth-gate').classList.toggle('hidden', isAuthed()); }
+    function tzs(n) { return 'TZS ' + Math.round(Number(n) || 0).toLocaleString('en-US'); }
+    function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+    function getStore() { return state.stores.find(s => s.id === state.activeStoreId) || state.stores[0] || { id: 'none', name: 'No Store Yet', category: 'General', area: 'Dar es Salaam', commissionRate: 15, isOpen: false, lipaNumbers: [], items: [] }; }
+    function haptic(ms = 12) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
+    function celebrate() { if (typeof confetti === 'function') confetti({ particleCount: 36, spread: 60, origin: { y: 0.7 }, colors: ['#0F7A53', '#E25536', '#F59E0B', '#0D7FA6'] }); }
+
+    function showToast(msg, tone = 'dark') {
+      const box = document.getElementById('toast-box');
+      const cls = tone === 'green' ? 'bg-[#0F7A53] text-white' : tone === 'rose' ? 'bg-[#E25536] text-white' : 'bg-[#1E1A16] text-white';
+      box.innerHTML = `<div class="${cls} text-xs font-bold px-4 py-2.5 rounded-full shadow-lg whitespace-nowrap pop-in">${esc(msg)}</div>`;
+      box.classList.remove('hidden'); clearTimeout(window._t);
+      window._t = setTimeout(() => box.classList.add('hidden'), 2400);
+    }
+
+    function setAuthMode(mode) {
+      const l = document.getElementById('merch-login-form'), r = document.getElementById('merch-reg-form');
+      const tl = document.getElementById('auth-tab-login'), tr = document.getElementById('auth-tab-register');
+      document.getElementById('auth-err').classList.add('hidden');
+      if (mode === 'login') { l.classList.remove('hidden'); r.classList.add('hidden'); tl.className = 'py-2.5 rounded-xl bg-white text-[#1E1A16] shadow-sm'; tr.className = 'py-2.5 rounded-xl text-[#6C635A]'; }
+      else { r.classList.remove('hidden'); l.classList.add('hidden'); tr.className = 'py-2.5 rounded-xl bg-white text-[#1E1A16] shadow-sm'; tl.className = 'py-2.5 rounded-xl text-[#6C635A]'; }
+    }
+    function merchantLogout() { try { localStorage.removeItem(AUTH_KEY); } catch (e) {} syncAuthGate(); showToast('Logged out'); }
+
+    function render() {
+      const s = getStore();
+      document.getElementById('store-select').innerHTML = state.stores.length ? state.stores.map(x => `<option value="${x.id}" ${x.id === s.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('') : `<option value="">No store</option>`;
+      document.querySelectorAll('.m-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+      document.querySelectorAll('.m-mob-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === state.tab));
+
+      const storeOrders = state.orders.filter(o => o.storeId === s.id);
+      const activeCount = storeOrders.filter(o => o.status === 'pending' || o.status === 'preparing').length;
+      const badge = document.getElementById('orders-badge'); badge.textContent = activeCount; badge.classList.toggle('hidden', activeCount === 0);
+      document.getElementById('mob-orders-dot').classList.toggle('hidden', activeCount === 0);
+      const onCount = s.items.filter(i => i.active).length, offCount = s.items.length - onCount;
+
+      document.getElementById('merchant-body').innerHTML = `
+        <div class="card-soft p-4 sm:p-5 flex flex-wrap items-center justify-between gap-4 ${s.isOpen ? 'border-[#0F7A53]/40' : ''}">
+          <div class="flex items-center gap-3.5 min-w-0">
+            <div class="w-14 h-14 rounded-2xl ${s.isOpen ? 'bg-[#E3F5EC] text-[#0F7A53]' : 'bg-[#F5ECE0] text-[#6C635A]'} flex items-center justify-center shrink-0">
+              <i data-lucide="store" class="w-7 h-7" stroke-width="2.2"></i>
+            </div>
+            <div class="min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h1 class="font-extrabold text-xl text-[#1E1A16] truncate">${esc(s.name)}</h1>
+                <span class="text-[11px] font-extrabold uppercase px-2.5 py-0.5 rounded-full ${s.isOpen ? 'bg-[#E3F5EC] text-[#0F7A53]' : 'bg-[#F5ECE0] text-[#6C635A]'}">${s.isOpen ? '● Open' : 'Closed'}</span>
+              </div>
+              <p class="text-xs text-[#6C635A] mt-0.5 tnum">${esc(s.category)} · ${esc(s.area)} · <strong>${onCount} ON</strong> / ${offCount} OFF</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-2.5">
+            <span class="text-xs font-extrabold ${s.isOpen ? 'text-[#0F7A53]' : 'text-[#6C635A]'}">${s.isOpen ? 'Shop ON' : 'Shop OFF'}</span>
+            <button onclick="haptic(12);toggleStoreStatus()" aria-label="Toggle shop" class="switch-track ${s.isOpen ? 'bg-[#0F7A53] switch-on' : 'bg-[#D5C9B6]'}"><span class="switch-knob"></span></button>
+          </div>
+        </div>
+        ${state.tab === 'items' ? renderItemsTab(s, onCount, offCount) : ''}
+        ${state.tab === 'orders' ? renderOrdersTab(s, storeOrders) : ''}
+        ${state.tab === 'lipa' ? renderLipaAndShopsTab(s) : ''}
+        ${state.tab === 'earnings' ? renderEarningsTab(s, storeOrders) : ''}
+      `;
+      if (state.tab === 'items') bindItemsControls();
+      if (state.tab === 'lipa') bindLipaAndShopForms();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderItemsTab(s, onCount, offCount) {
+      const q = state.itemSearch.trim().toLowerCase();
+      const filtered = s.items.filter(it => (state.itemFilter === 'all' || (state.itemFilter === 'on' ? it.active : !it.active)) && (!q || it.name.toLowerCase().includes(q) || it.category.toLowerCase().includes(q)));
+      return `
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+          <div class="lg:col-span-2 space-y-3.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-2 flex-1">
+                <input id="item-search" value="${esc(state.itemSearch)}" placeholder="Search items..." class="text-xs px-3.5 py-2.5 rounded-xl input-clean w-full sm:w-48" />
+                ${[{k:'all',l:`All (${s.items.length})`},{k:'on',l:`ON (${onCount})`},{k:'off',l:`OFF (${offCount})`}].map(f => `<button onclick="state.itemFilter='${f.k}';saveState();render();" class="press px-3 py-2 rounded-full text-[11px] font-bold border ${state.itemFilter===f.k?'bg-[#1E1A16] text-white border-[#1E1A16]':'bg-white border-[#EAE0D2]'}">${f.l}</button>`).join('')}
+              </div>
+              <div class="flex gap-1.5">
+                <button onclick="setAllItems(true)" class="press px-3 py-1.5 rounded-xl bg-[#E3F5EC] text-[#0F7A53] text-xs font-extrabold">All ON</button>
+                <button onclick="setAllItems(false)" class="press px-3 py-1.5 rounded-xl bg-[#FDECE7] text-[#E25536] text-xs font-extrabold">All OFF</button>
+              </div>
+            </div>
+            ${filtered.length === 0 ? `<div class="card-soft py-12 text-center space-y-2"><div class="w-14 h-14 rounded-2xl bg-[#FEF2DA] text-[#E07A16] flex items-center justify-center mx-auto"><i data-lucide="utensils" class="w-7 h-7"></i></div><p class="font-bold text-sm">No items yet — add one!</p></div>` : `<div class="space-y-2.5">${filtered.map(it => `
+              <div class="card-soft p-3.5 flex items-center gap-3.5 ${it.active ? '' : 'opacity-70'}">
+                <div class="w-16 h-16 rounded-2xl bg-[#FEF2DA] overflow-hidden flex items-center justify-center shrink-0">
+                  ${it.image ? `<img src="${it.image}" alt="${esc(it.name)}" class="w-full h-full object-cover" />` : `<i data-lucide="utensils" class="w-6 h-6 text-[#E07A16]"></i>`}
+                </div>
+                <div class="min-w-0 flex-1">
+                  <h3 class="font-extrabold text-sm truncate ${!it.active ? 'line-through text-[#6C635A]' : ''}">${esc(it.name)}</h3>
+                  <p class="text-[11px] text-[#6C635A]">${esc(it.category)}</p>
+                  <div class="mt-1 flex items-center gap-1"><span class="text-[10px] font-bold text-[#6C635A]">TZS</span><input type="number" min="100" step="100" value="${it.price}" onchange="updateItemPrice('${it.id}',this.value)" class="w-24 text-xs font-extrabold text-[#0F7A53] border border-[#EAE0D2] rounded-lg px-2 py-0.5 tnum" /></div>
+                </div>
+                <button onclick="haptic(10);toggleItem('${it.id}')" class="switch-track ${it.active ? 'bg-[#0F7A53] switch-on' : 'bg-[#D5C9B6]'}"><span class="switch-knob"></span></button>
+              </div>`).join('')}</div>`}
+          </div>
+          <form id="add-item-form" class="card-soft p-5 space-y-3 lg:sticky lg:top-20">
+            <div class="flex items-center gap-2.5"><div class="w-10 h-10 rounded-xl bg-[#E3F5EC] text-[#0F7A53] flex items-center justify-center"><i data-lucide="plus-circle" class="w-5 h-5"></i></div><h2 class="font-extrabold text-base">Add Item</h2></div>
+            <input id="ni-name" required placeholder="Item name" class="w-full text-xs px-3.5 py-2.5 rounded-xl input-clean" />
+            <div class="grid grid-cols-2 gap-2">
+              <input id="ni-cat" required value="Mains" class="text-xs px-3 py-2.5 rounded-xl input-clean" />
+              <input id="ni-price" type="number" min="100" step="100" required placeholder="TZS" class="text-xs px-3 py-2.5 rounded-xl input-clean tnum" />
+            </div>
+            <div class="bg-[#FFF9F0] border-2 border-dashed border-[#DFD2C0] rounded-2xl p-3 space-y-2">
+              <input id="ni-file" type="file" accept="image/*" class="w-full text-[11px] file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#E25536] file:text-white file:font-bold" />
+              <input id="ni-url" type="url" placeholder="Or image URL" class="w-full text-[11px] px-3 py-1.5 rounded-lg input-clean" />
+              <img id="ni-preview" src="" alt="" class="hidden w-14 h-14 rounded-xl object-cover" />
+            </div>
+            <button type="submit" class="w-full btn-green font-extrabold py-3 rounded-2xl text-xs">Add Item (ON)</button>
+          </form>
+        </div>`;
+    }
+
+    function bindItemsControls() {
+      const inp = document.getElementById('item-search');
+      if (inp) inp.addEventListener('input', e => { state.itemSearch = e.target.value; const pos = e.target.selectionStart; render(); const n = document.getElementById('item-search'); if (n) { n.focus(); n.setSelectionRange(pos, pos); } });
+      pendingItemPic = '';
+      document.getElementById('ni-file')?.addEventListener('change', e => {
+        const file = e.target.files?.[0]; if (!file) return;
+        const r = new FileReader(); r.onload = ev => { const img = new Image(); img.onload = () => { const sc = Math.min(1, 360 / img.width); const cv = document.createElement('canvas'); cv.width = Math.round(img.width * sc); cv.height = Math.round(img.height * sc); cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); pendingItemPic = cv.toDataURL('image/jpeg', 0.65); const p = document.getElementById('ni-preview'); if (p) { p.src = pendingItemPic; p.classList.remove('hidden'); } }; img.src = ev.target.result; }; r.readAsDataURL(file);
+      });
+      document.getElementById('add-item-form')?.addEventListener('submit', e => {
+        e.preventDefault(); const url = (document.getElementById('ni-url')?.value || '').trim();
+        getStore().items.unshift({ id: 'it-' + Date.now(), name: document.getElementById('ni-name').value.trim(), category: document.getElementById('ni-cat').value.trim() || 'General', price: Math.max(0, Number(document.getElementById('ni-price').value) || 0), active: true, image: pendingItemPic || (url.startsWith('https://') ? url : '') });
+        pendingItemPic = ''; saveState(); celebrate(); showToast('Item added!', 'green'); render();
+      });
+    }
+
+    function renderOrdersTab(s, storeOrders) {
+      const active = storeOrders.filter(o => o.status !== 'delivered' && o.status !== 'rejected');
+      const done = storeOrders.filter(o => o.status === 'delivered' || o.status === 'rejected');
+      return `
+        <div class="space-y-4">
+          <div class="bg-[#1E1A16] text-white rounded-3xl p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+              <div class="w-12 h-12 rounded-2xl bg-[#E25536] flex items-center justify-center"><i data-lucide="printer" class="w-6 h-6 text-white"></i></div>
+              <div><h2 class="font-extrabold text-sm">Thermal Auto-Print (58mm / 80mm)</h2><p class="text-[11px] text-white/70">Prints receipts automatically on new orders.</p></div>
+            </div>
+            <div class="flex items-center gap-3">
+              <button onclick="simulateNewOrder()" class="btn-mango px-3.5 py-2 rounded-xl text-xs font-extrabold">Test Order</button>
+              <button onclick="state.autoPrint=!state.autoPrint;saveState();showToast('Auto-print '+(state.autoPrint?'ON':'OFF'));render();" class="switch-track ${state.autoPrint ? 'bg-[#0F7A53] switch-on' : 'bg-white/25'}"><span class="switch-knob"></span></button>
+            </div>
+          </div>
+          ${active.length === 0 ? `<div class="card-soft py-10 text-center text-xs text-[#6C635A]">No active orders yet.</div>` : active.map(o => `
+            <div class="card-soft p-4 space-y-3">
+              <div class="flex items-center justify-between"><span class="font-extrabold text-base tnum">${esc(o.id)} <span class="text-xs font-medium text-[#6C635A]">· ${esc(o.customer)}</span></span><span class="text-[11px] font-extrabold px-2.5 py-1 rounded-full bg-[#FEF2DA] text-[#B55E0D]">${o.status}</span></div>
+              <div class="bg-[#FFF9F0] rounded-2xl p-3 text-xs space-y-1 tnum">${o.items.map(i => `<div class="flex justify-between"><span><strong>${i.qty}×</strong> ${esc(i.name)}</span><span>${tzs(i.price*i.qty)}</span></div>`).join('')}<div class="border-t border-[#EAE0D2] pt-1 flex justify-between font-extrabold"><span>${esc(o.payment)}</span><span>${tzs(o.subtotal)}</span></div></div>
+              <div class="flex flex-wrap gap-2">
+                ${o.status === 'pending' ? `<button onclick="setOrderStatus('${o.id}','preparing')" class="btn-green px-4 py-2 rounded-xl text-xs font-extrabold">Accept</button><button onclick="setOrderStatus('${o.id}','rejected')" class="press px-4 py-2 rounded-xl bg-[#FDECE7] text-[#B83D22] text-xs font-bold">Reject</button>` : o.status === 'preparing' ? `<button onclick="setOrderStatus('${o.id}','ready')" class="btn-mango px-4 py-2 rounded-xl text-xs font-extrabold">Ready for Rider</button>` : `<span class="text-xs font-bold text-[#0F7A53] self-center">Waiting pickup</span>`}
+                <button onclick="printThermalReceipt('${o.id}')" class="ml-auto btn-ink px-3.5 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5"><i data-lucide="printer" class="w-3.5 h-3.5"></i> Print</button>
+              </div>
+            </div>`).join('')}
+          <div class="card-soft divide-y divide-[#F2E9DC]">${done.length === 0 ? `<div class="p-6 text-center text-xs text-[#6C635A]">No history yet.</div>` : done.map(o => `<div class="p-3.5 flex items-center justify-between text-xs"><strong class="tnum">${esc(o.id)} · ${esc(o.customer)}</strong><span class="font-bold tnum">${tzs(o.subtotal)}</span></div>`).join('')}</div>
+        </div>`;
+    }
+
+    function renderLipaAndShopsTab(s) {
+      return `<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="card-soft p-5 space-y-4">
+          <div class="flex items-center gap-2.5"><div class="w-11 h-11 rounded-2xl bg-[#E3F4FA] text-[#0D7FA6] flex items-center justify-center"><i data-lucide="landmark" class="w-5 h-5"></i></div><div><h2 class="font-extrabold text-base">Payout Accounts (${s.lipaNumbers.length})</h2><p class="text-[11px] text-[#6C635A]">Sokoni pays your net sales here.</p></div></div>
+          <div class="space-y-2">${s.lipaNumbers.length === 0 ? `<p class="text-xs text-[#6C635A]">None added yet.</p>` : s.lipaNumbers.map(lp => `<div class="rounded-2xl border-2 ${lp.isDefault?'border-[#0F7A53] bg-[#E3F5EC]/40':'border-[#EAE0D2]'} p-3 flex items-center justify-between"><div><span class="font-extrabold text-sm tnum">${esc(lp.number)}</span><p class="text-[11px] text-[#6C635A]">${esc(lp.network)} · ${esc(lp.label)}</p></div><button onclick="deleteLipa('${lp.id}')" class="text-[#9A8E80] hover:text-[#E25536] font-bold">×</button></div>`).join('')}</div>
+          <form id="add-lipa-form" class="bg-[#FFF9F0] rounded-2xl p-3.5 space-y-2.5">
+            <select id="lp-net" class="w-full text-xs px-3 py-2.5 rounded-xl input-clean"><option>M-Pesa Lipa Namba</option><option>Mixx by Yas Lipa</option><option>Airtel Money Lipa</option><option>Bank Account (CRDB / NMB)</option></select>
+            <input id="lp-num" required placeholder="Lipa / Account No." class="w-full text-xs px-3 py-2.5 rounded-xl input-clean" />
+            <input id="lp-label" required placeholder="Label (e.g. Main Till)" class="w-full text-xs px-3 py-2.5 rounded-xl input-clean" />
+            <button type="submit" class="w-full btn-green text-xs font-extrabold py-2.5 rounded-xl">Save Account</button>
+          </form>
+        </div>
+        <div class="card-soft p-5 space-y-4">
+          <div class="flex items-center gap-2.5"><div class="w-11 h-11 rounded-2xl bg-[#FEF2DA] text-[#E07A16] flex items-center justify-center"><i data-lucide="store" class="w-5 h-5"></i></div><div><h2 class="font-extrabold text-base">Your Shops (${state.stores.length})</h2><p class="text-[11px] text-[#6C635A]">Tap to switch branches.</p></div></div>
+          <div class="space-y-2">${state.stores.map(st => `<button onclick="state.activeStoreId='${st.id}';saveState();render();" class="press w-full text-left rounded-2xl border-2 ${st.id===s.id?'border-[#0F7A53] bg-[#E3F5EC]/40':'border-[#EAE0D2]'} p-3 flex items-center justify-between"><span class="font-extrabold text-sm">${esc(st.name)}</span><span class="text-xs font-bold text-[#0F7A53]">${st.id===s.id?'Active':'Open →'}</span></button>`).join('')}</div>
+          <form id="add-branch-form" class="bg-[#FFF9F0] rounded-2xl p-3.5 space-y-2.5">
+            <input id="nb-name" required placeholder="New branch name" class="w-full text-xs px-3 py-2.5 rounded-xl input-clean" />
+            <div class="grid grid-cols-2 gap-2"><input id="nb-cat" required value="Food" class="text-xs px-3 py-2.5 rounded-xl input-clean" /><input id="nb-area" required value="Ilala" class="text-xs px-3 py-2.5 rounded-xl input-clean" /></div>
+            <button type="submit" class="w-full btn-coral text-xs font-extrabold py-2.5 rounded-xl">Add Business</button>
+          </form>
+        </div>
+      </div>`;
+    }
+
+    function bindLipaAndShopForms() {
+      document.getElementById('add-lipa-form')?.addEventListener('submit', e => { e.preventDefault(); const s = getStore(); s.lipaNumbers.push({ id: 'lp-'+Date.now(), network: document.getElementById('lp-net').value, number: document.getElementById('lp-num').value.trim(), label: document.getElementById('lp-label').value.trim(), isDefault: s.lipaNumbers.length===0 }); saveState(); showToast('Saved!', 'green'); render(); });
+      document.getElementById('add-branch-form')?.addEventListener('submit', e => { e.preventDefault(); const id = 'm-'+Date.now(); state.stores.push({ id, name: document.getElementById('nb-name').value.trim(), category: document.getElementById('nb-cat').value.trim()||'Food', area: document.getElementById('nb-area').value.trim()||'Dar es Salaam', commissionRate: 15, isOpen: true, lipaNumbers: [], items: [] }); state.activeStoreId = id; saveState(); celebrate(); showToast('New shop added!', 'green'); render(); });
+    }
+    function deleteLipa(id) { const s = getStore(); s.lipaNumbers = s.lipaNumbers.filter(lp => lp.id !== id); if (s.lipaNumbers.length && !s.lipaNumbers.some(lp => lp.isDefault)) s.lipaNumbers[0].isDefault = true; saveState(); render(); }
+    function renderEarningsTab(s, storeOrders) {
+      const done = storeOrders.filter(o => o.status === 'delivered'), gross = done.reduce((sum, o) => sum + o.subtotal, 0), cut = Math.round(gross * (s.commissionRate / 100)), net = gross - cut;
+      return `<div class="grid grid-cols-1 sm:grid-cols-3 gap-4 tnum">
+        <div class="bg-[#0F7A53] text-white rounded-3xl p-5 border-b-4 border-[#0A573B]"><p class="text-xs text-white/80 font-bold">Net Payout</p><p class="text-2xl font-extrabold mt-1">${tzs(net)}</p></div>
+        <div class="card-soft p-5"><p class="text-xs text-[#6C635A] font-bold">Gross Sales</p><p class="text-2xl font-extrabold mt-1">${tzs(gross)}</p></div>
+        <div class="card-soft p-5"><p class="text-xs text-[#6C635A] font-bold">Commission (${s.commissionRate}%)</p><p class="text-2xl font-extrabold text-[#E25536] mt-1">${tzs(cut)}</p></div>
+      </div>`;
+    }
+    function printThermalReceipt(orderId) {
+      const o = state.orders.find(x => x.id === orderId), s = state.stores.find(x => x.id === o?.storeId) || getStore(); if (!o || !s) return;
+      document.getElementById('thermal-receipt-area').innerHTML = `<div style="text-align:center;font-weight:bold;font-size:14px;">SOKONI ORDER</div><div style="text-align:center;">${esc(s.name)}</div><div style="text-align:center;border-bottom:1px dashed #000;padding-bottom:4px;margin-bottom:6px;">${esc(s.area)} • ${esc(o.time)}</div><div><strong>Order:</strong> ${esc(o.id)}</div><div><strong>Customer:</strong> ${esc(o.customer)}</div><div><strong>Landmark:</strong> ${esc(o.landmark)}</div><div style="border-bottom:1px dashed #000;padding-bottom:4px;margin:6px 0;"><strong>Pay:</strong> ${esc(o.payment)}</div>${o.items.map(i => `<div style="display:flex;justify-content:space-between;"><span>${i.qty}x ${esc(i.name)}</span><span>${(i.price*i.qty).toLocaleString()}</span></div>`).join('')}<div style="border-top:1px dashed #000;margin-top:6px;padding-top:4px;display:flex;justify-content:space-between;font-weight:bold;"><span>TOTAL</span><span>TZS ${o.subtotal.toLocaleString()}</span></div><div style="text-align:center;margin-top:8px;font-size:10px;">#SokoniInYourFingerprints</div>`;
+      o.printed = true; saveState(); render(); setTimeout(() => window.print(), 120);
+    }
+    function simulateNewOrder() {
+      const s = getStore(), fi = s.items[0] || { name: 'Sokoni Item', price: 9500 }, id = `SKN-${state.nextOrderNum++}`;
+      state.orders.unshift({ id, storeId: s.id, customer: 'New Customer', payment: 'M-Pesa (Paid to Sokoni)', landmark: 'Ilala, Boma Gate', items: [{ name: fi.name, qty: 1, price: fi.price }], subtotal: fi.price, status: 'pending', time: 'Just now', printed: false });
+      saveState(); render(); if (state.autoPrint) printThermalReceipt(id); showToast(`New order ${id}!`, 'green');
+    }
+    function toggleStoreStatus() { const s = getStore(); s.isOpen = !s.isOpen; saveState(); showToast(`${s.name} ${s.isOpen?'OPEN':'CLOSED'}`, s.isOpen?'green':'rose'); render(); }
+    function toggleItem(id) { const it = getStore().items.find(x => x.id === id); if (!it) return; it.active = !it.active; saveState(); showToast(`${it.name} ${it.active?'ON':'OFF'}`, it.active?'green':'rose'); render(); }
+    function setAllItems(v) { getStore().items.forEach(i => { i.active = v; }); saveState(); render(); }
+    function updateItemPrice(id, v) { const it = getStore().items.find(x => x.id === id); if (it) { it.price = Math.max(0, Number(v) || 0); saveState(); showToast('Updated', 'green'); } }
+    function setOrderStatus(id, st) { const o = state.orders.find(x => x.id === id); if (o) { o.status = st; saveState(); if (st==='ready') celebrate(); render(); } }
+
+    document.getElementById('merch-login-form').addEventListener('submit', e => {
+      e.preventDefault(); const u = document.getElementById('ml-user').value.trim().toLowerCase(), p = document.getElementById('ml-pass').value;
+      if (state.accounts.find(a => a.user.toLowerCase() === u && a.pass === p)) { try { localStorage.setItem(AUTH_KEY, 'yes'); } catch (ex) {} syncAuthGate(); render(); }
+      else { const err = document.getElementById('auth-err'); err.textContent = 'Not found — tap New Shop to register.'; err.classList.remove('hidden'); }
+    });
+    document.getElementById('merch-reg-form').addEventListener('submit', e => {
+      e.preventDefault(); const biz = document.getElementById('mr-biz').value.trim(), id = 'm-' + Date.now(), lipa = document.getElementById('mr-lipa').value.trim();
+      state.accounts.push({ user: document.getElementById('mr-user').value.trim(), pass: document.getElementById('mr-pass').value, ownerName: biz });
+      state.stores.push({ id, name: biz, category: document.getElementById('mr-cat').value.trim()||'Food', area: document.getElementById('mr-area').value.trim()||'Ilala', commissionRate: 15, isOpen: true, lipaNumbers: lipa ? [{ id:'lp-'+Date.now(), network:'M-Pesa Lipa Namba', number:lipa, label:'Main Till', isDefault:true }] : [], items: [] });
+      state.activeStoreId = id; try { localStorage.setItem(AUTH_KEY, 'yes'); } catch (ex) {} saveState(); syncAuthGate(); celebrate(); render();
+    });
+    document.getElementById('store-select').addEventListener('change', e => { state.activeStoreId = e.target.value; saveState(); render(); });
+    document.querySelectorAll('.m-tab, .m-mob-tab').forEach(btn => btn.addEventListener('click', () => { haptic(8); state.tab = btn.dataset.tab; saveState(); render(); }));
+    window.addEventListener('DOMContentLoaded', () => { if (state.stores.length === 0) setAuthMode('register'); syncAuthGate(); render(); });
+  
+    (function initSokoniSplash() {
+      const splash = document.getElementById('sokoni-splash');
+      const status = document.getElementById('splash-status');
+      if (!splash) return;
+      const msgs = ['Syncing your store menu…', 'Checking incoming orders…', 'Open for business!'];
+      let i = 0;
+      const t = setInterval(() => {
+        i += 1;
+        if (status && i < msgs.length) status.textContent = msgs[i];
+      }, 460);
+      setTimeout(() => {
+        clearInterval(t);
+        if (status) status.textContent = msgs[msgs.length - 1];
+        splash.classList.add('splash-hide');
+        setTimeout(() => { splash.remove(); }, 460);
+      }, 1450);
+    })();
+  </script>
+</body>
+</html>
